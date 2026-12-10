@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Living Worm · C. elegans simulation</title>
+<style>
+  :root {
+    --bg: #fff4f8;
+    --ink: #5b3448;
+    --ink-soft: #8d6278;
+    --pink: #ff8fbc;
+    --pink-deep: #e2588f;
+    --panel: rgba(255, 255, 255, 0.82);
+    --line: #f6cfe0;
+    --sensory: #ff4f9a;
+    --inter: #9b7bff;
+    --motor: #23b893;
+    --gold: #f5b82e;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink);
+    font: 14px/1.4 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+  #view.food { cursor: crosshair; }
+  .panel { position: fixed; background: var(--panel); backdrop-filter: blur(10px);
+    border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 8px 30px rgba(226, 88, 143, 0.12); }
+
+  #left { top: 14px; left: 14px; width: 290px; padding: 16px 16px 12px; max-height: calc(100% - 28px); overflow: auto; }
+  h1 { margin: 0; font-size: 21px; letter-spacing: -0.3px; }
+  h1 span { color: var(--pink-deep); }
+  .sub { color: var(--ink-soft); font-size: 12.5px; margin: 2px 0 12px; }
+  .status { display: flex; align-items: center; gap: 8px; background: #ffe6f0; border-radius: 12px; padding: 9px 11px; margin-bottom: 10px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--motor); flex: none; transition: background .3s; }
+  .status b { font-size: 14.5px; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 12px; }
+  .stat { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 5px 7px; }
+  .stat small { display: block; color: var(--ink-soft); font-size: 10.5px; }
+  .stat span { font-weight: 600; font-variant-numeric: tabular-nums; }
+  h2 { font-size: 11.5px; text-transform: uppercase; letter-spacing: .8px; color: var(--ink-soft); margin: 12px 0 6px; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  button { font: inherit; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 10px;
+    padding: 7px 8px; cursor: pointer; transition: background .15s, transform .05s; }
+  button:hover { background: #ffeaf3; }
+  button:active { transform: scale(.97); }
+  button.primary { background: var(--pink); border-color: var(--pink); color: #fff; font-weight: 600; }
+  button.primary:hover { background: var(--pink-deep); }
+  button.on { background: #ffd6e7; border-color: var(--pink); }
+  .row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .row label { flex: none; color: var(--ink-soft); font-size: 12.5px; }
+  input[type=range] { flex: 1; accent-color: var(--pink-deep); }
+  .layers { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; }
+  .layers label { display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px; }
+  .layers input { accent-color: var(--pink-deep); }
+  .legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--ink-soft); margin-top: 6px; }
+  .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+  #search { width: 100%; font: inherit; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: var(--ink); }
+  #log { font-size: 12px; color: var(--ink-soft); max-height: 92px; overflow: auto; margin: 0; padding-left: 16px; }
+  #log li { margin: 1px 0; }
+  .credit { font-size: 11px; color: var(--ink-soft); margin-top: 10px; line-height: 1.35; }
+
+  #info { top: 14px; right: 14px; width: 300px; padding: 16px; max-height: calc(100% - 250px); overflow: auto; }
+  #info[hidden] { display: none; }
+  #info .close { position: absolute; top: 10px; right: 10px; border: none; background: none; font-size: 18px; padding: 2px 8px; }
+  #info h3 { margin: 0 0 2px; font-size: 22px; }
+  .tag { display: inline-block; font-size: 11.5px; padding: 2px 8px; border-radius: 99px; color: #fff; margin-right: 4px; }
+  .note { margin: 8px 0; font-size: 13px; }
+  .bar { height: 8px; border-radius: 99px; background: #ffe3ee; overflow: hidden; margin: 4px 0 10px; }
+  .bar div { height: 100%; width: 0; background: linear-gradient(90deg, var(--pink), var(--gold)); transition: width .1s; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip { font-size: 12px; padding: 2px 7px; border-radius: 8px; background: #fff; border: 1px solid var(--line); cursor: pointer; }
+  .chip:hover { background: #ffeaf3; }
+  .chip.inh { border-color: #b7a6ff; }
+  .chip.gap { border-style: dashed; }
+
+  #chartBox { right: 14px; bottom: 14px; width: 420px; padding: 10px 12px 8px; }
+  #chartBox h2 { margin: 0 0 4px; }
+  #chart { width: 100%; height: 150px; display: block; }
+  .clegend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 11.5px; color: var(--ink-soft); }
+  .clegend i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 4px; vertical-align: 3px; }
+
+  #tip { position: fixed; pointer-events: none; background: #5b3448; color: #fff; font-size: 12px; padding: 3px 8px; border-radius: 7px;
+    transform: translate(-50%, -140%); white-space: nowrap; display: none; }
+  #toast { position: fixed; left: 50%; top: 16px; transform: translateX(-50%); background: #5b3448; color: #fff; padding: 8px 16px;
+    border-radius: 99px; font-size: 13.5px; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  #help { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); font-size: 12px; color: var(--ink-soft);
+    background: var(--panel); border: 1px solid var(--line); border-radius: 99px; padding: 5px 14px; white-space: nowrap; }
+  @media (max-width: 1100px) { #chartBox { width: 320px; } #help { display: none; } }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div class="panel" id="left">
+  <h1>My Living <span>Worm</span></h1>
+  <div class="sub"><i>C. elegans</i> · 302 neurons · 95 muscles · real OpenWorm wiring</div>
+
+  <div class="status"><div class="dot" id="dot"></div><b id="mode">Waking up…</b></div>
+  <div class="stats">
+    <div class="stat"><small>speed</small><span id="spd">0</span> <small style="display:inline">µm/s</small></div>
+    <div class="stat"><small>neurons firing</small><span id="nact">0</span></div>
+    <div class="stat"><small>time</small><span id="clock">0.0</span> s</div>
+  </div>
+
+  <h2>Play with it</h2>
+  <div class="btns">
+    <button class="primary" id="bNose" title="Key N">Touch nose</button>
+    <button class="primary" id="bTail" title="Key T">Touch tail</button>
+    <button id="bFood" title="Then click the plate">Drop food</button>
+    <button id="bPause" title="Space">Pause</button>
+    <button id="bFollow" class="on">Follow worm</button>
+    <button id="bReset">Restart</button>
+  </div>
+  <div class="row"><label for="speed">Sim speed</label><input type="range" id="speed" min="0.25" max="4" step="0.25" value="1"><span id="speedv">1×</span></div>
+
+  <h2>Anatomy layers</h2>
+  <div class="layers">
+    <label><input type="checkbox" id="lSkin" checked> Skin</label>
+    <label><input type="checkbox" id="lMus" checked> Muscles</label>
+    <label><input type="checkbox" id="lNeu" checked> Neurons</label>
+    <label><input type="checkbox" id="lFib" checked> Nerve fibers</label>
+    <label><input type="checkbox" id="lOrg" checked> Organs</label>
+    <label><input type="checkbox" id="lTrk" checked> Tracks</label>
+  </div>
+  <div class="legend">
+    <span><i style="background:var(--sensory)"></i>sensory</span>
+    <span><i style="background:var(--inter)"></i>interneuron</span>
+    <span><i style="background:var(--motor)"></i>motor</span>
+    <span><i style="background:var(--gold)"></i>firing</span>
+  </div>
+
+  <h2>Find a neuron</h2>
+  <input id="search" list="names" placeholder="e.g. AVA, ASH, PLM…" autocomplete="off">
+  <datalist id="names"></datalist>
+
+  <h2>What happened</h2>
+  <ul id="log"></ul>
+
+  <div class="credit">Neuron shapes, positions, cell types and the full wiring diagram come from the
+    open data of the <b>OpenWorm</b> project (c302; connectome from Cook et al. 2019).
+    The neuron and body physics here are simplified so it runs live in your browser.</div>
+</div>
+
+<div class="panel" id="info" hidden>
+  <button class="close" id="infoClose" aria-label="Close">×</button>
+  <h3 id="iName">AVAL</h3>
+  <div id="iTags"></div>
+  <p class="note" id="iNote"></p>
+  <div style="font-size:12px;color:var(--ink-soft)">Activity now</div>
+  <div class="bar"><div id="iBar"></div></div>
+  <div class="btns">
+    <button class="primary" id="iZap">Zap it ⚡</button>
+    <button id="iAblate">Switch off</button>
+  </div>
+  <h2>Sends signals to</h2><div class="chips" id="iOut"></div>
+  <h2>Gets signals from</h2><div class="chips" id="iIn"></div>
+  <h2>Electrical links (gap junctions)</h2><div class="chips" id="iGap"></div>
+</div>
+
+<div class="panel" id="chartBox">
+  <h2>Brain activity</h2>
+  <canvas id="chart"></canvas>
+  <div class="clegend" id="clegend"></div>
+</div>
+
+<div id="help">Drag to rotate · scroll to zoom · right-drag to pan · click a neuron to inspect it · click the worm to poke it</div>
+<div id="tip"></div>
+<div id="toast"></div>
+
+<script src="lib/three.min.js"></script>
+<script src="lib/OrbitControls.js"></script>
+<script src="worm-data.js"></script>
+<script src="brain.js"></script>
+<script src="worm.js"></script>
+</body>
+</html>
