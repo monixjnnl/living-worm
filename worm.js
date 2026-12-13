@@ -184,12 +184,6 @@
   }
 
   // ------------------------------------------------------------------ behaviour
-  function log(msg) {
-    const li = document.createElement('li');
-    li.textContent = `${W.t.toFixed(1)}s · ${msg}`;
-    const ul = $('log'); ul.prepend(li);
-    while (ul.children.length > 30) ul.lastChild.remove();
-  }
   let toastTimer = 0;
   function toast(msg) {
     const t = $('toast'); t.textContent = msg; t.style.opacity = 1;
@@ -211,14 +205,13 @@
       if (k > 0) { d[idx.ASEL] = clamp(k, 0, 1.2); d[idx.AIYL] = d[idx.AIYR] = clamp(k * 0.5, 0, 0.6); }
       else { d[idx.AWCL] = d[idx.AWCR] = clamp(-k, 0, 1.2); }
       if (Math.hypot(px[0] - W.food.x, pz[0] - W.food.z) < 45) {
-        log('Found the food and ate it! 🍓'); toast('Yum! The worm found the food');
+        toast('Dr. Wiggles found the food');
         W.food = null; foodMesh.visible = false;
       }
     }
     // spontaneous reversals, like real worms make every so often
     if (W.t > W.nextSpont) {
       brain.stimulate(['AIBL', 'AIBR', 'AVAL', 'AVAR', 'AVEL', 'AVER'], 2.2, 0.9);
-      if (W.t > 1) log('AIB/AVA fired on their own (real worms reverse randomly now and then)');
       W.nextSpont = W.t + 15 + Math.random() * 30;
     }
 
@@ -229,7 +222,6 @@
     if (W.mode !== 'backward') {
       if (B > 0.3 && B > F + 0.1) {
         W.mode = 'backward'; W.revTime = 0; setLead('tail');
-        log('Backward command neurons (AVA/AVD/AVE) won → reversing');
       }
     } else {
       W.revTime += DT;
@@ -237,15 +229,13 @@
         W.mode = 'forward'; setLead('head');
         if (W.revTime > 1.4 && Math.random() < 0.65) {
           W.turn = 1.8 + Math.random() * 1.0; W.turnSign = Math.random() < 0.5 ? -1 : 1;
-          log('Reversal over → big turn (omega turn), then forward');
-        } else log('Forward command neurons (AVB/PVC) took over → crawling forward');
+        }
       }
     }
 
     // speed and steering
     let v;
-    if (W.mode === 'backward') v = 70 + 130 * B;
-    else v = F < 0.08 ? 15 : 50 + 190 * F;
+    v = W.mode === 'backward' ? 120 : 150;
     W.speed += (v - W.speed) * 0.05;
     if (W.mode === 'forward') {
       if (W.turn > 0) { const a = Math.min(W.turn, 1.6 * DT); W.base += W.turnSign * a; W.turn -= a; }
@@ -383,9 +373,10 @@
   const pharR = s => 4.5 + 7 * Math.exp(-(((s - 0.068) / 0.016) ** 2)) + 8.5 * Math.exp(-(((s - 0.122) / 0.013) ** 2));
   const gutR = s => 11.5 * Math.min(1, (s - 0.14) / 0.04, (0.93 - s) / 0.08) + 1.5;
   const eggs = [];
+  const eggMat = new THREE.MeshStandardMaterial({ color: '#fff0c9', roughness: 0.4, transparent: true, opacity: 0.85 });
   {
     const g = new THREE.SphereGeometry(1, 14, 10);
-    const m = new THREE.MeshStandardMaterial({ color: '#fff0c9', roughness: 0.4, transparent: true, opacity: 0.85 });
+    const m = eggMat;
     for (let i = 0; i < 7; i++) {
       const e = new THREE.Mesh(g, m); e.scale.set(13, 8.5, 8.5);
       e.userData = { s: 0.43 + i * 0.022, lz: (i % 2 ? 7 : -5), lx: (i % 3 - 1) * 5 };
@@ -401,7 +392,7 @@
     return { dors, left, s: 0.115 + (i - 1) / 23.5 * 0.83 };
   });
   const musGeo = new THREE.BoxGeometry(1, 1, 1);
-  const musMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.55 });
+  const musMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.55, transparent: true });
   const muscles = new THREE.InstancedMesh(musGeo, musMat, musNames.length);
   muscles.frustumCulled = false;
   scene.add(muscles);
@@ -409,7 +400,7 @@
 
   // neuron cell bodies
   const somaGeo = new THREE.SphereGeometry(1, 12, 10);
-  const somaMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4, emissive: '#331122', emissiveIntensity: 0.2 });
+  const somaMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4, emissive: '#331122', emissiveIntensity: 0.2, transparent: true });
   const somas = new THREE.InstancedMesh(somaGeo, somaMat, NN);
   somas.frustumCulled = false;
   scene.add(somas);
@@ -578,156 +569,62 @@
   }
   const C_EXC = new THREE.Color('#e2588f'), C_IN = new THREE.Color('#ff9ec4'), C_INH = new THREE.Color('#6f6cff'), C_GAP = new THREE.Color('#1fae8a');
 
-  // ------------------------------------------------------------------ chart
-  const chart = $('chart'), cx2 = chart.getContext('2d');
-  const TRACES = [
-    { label: 'Backward (AVA)', ids: ['AVAL', 'AVAR'], color: '#e2588f' },
-    { label: 'Forward (AVB)', ids: ['AVBL', 'AVBR'], color: '#23b893' },
-    { label: 'Nose sensor (ASH)', ids: ['ASHL', 'ASHR'], color: '#9b7bff' },
-    { label: 'Tail sensor (PLM)', ids: ['PLML', 'PLMR'], color: '#f5a623' },
-  ];
-  $('clegend').innerHTML = TRACES.map(t => `<span><i style="background:${t.color}"></i>${t.label}</span>`).join('') +
-    '<span id="selLegend" style="display:none"><i style="background:#5b3448"></i><b id="selLegendName"></b></span>';
-  const HIST = 240;                          // 12 s at 20 samples/s
-  let hist = TRACES.map(() => []), selHist = [];
-  let histClock = 0;
-  function recordChart() {
-    TRACES.forEach((t, k) => {
-      const a = t.ids.reduce((s, n) => s + brain.activity(idx[n]), 0) / t.ids.length;
-      hist[k].push(a); if (hist[k].length > HIST) hist[k].shift();
-    });
-    selHist.push(selected >= 0 ? brain.activity(selected) : 0);
-    if (selHist.length > HIST) selHist.shift();
-  }
-  function drawChart() {
-    const w = chart.clientWidth, h = chart.clientHeight, dpr = Math.min(2, window.devicePixelRatio);
-    if (chart.width !== w * dpr) { chart.width = w * dpr; chart.height = h * dpr; }
-    cx2.setTransform(dpr, 0, 0, dpr, 0, 0);
-    cx2.clearRect(0, 0, w, h);
-    cx2.strokeStyle = '#f6cfe0'; cx2.lineWidth = 1;
-    for (let g = 0; g <= 4; g++) { const y = 4 + (h - 8) * g / 4; cx2.beginPath(); cx2.moveTo(0, y); cx2.lineTo(w, y); cx2.stroke(); }
-    const line = (arr, color, dash) => {
-      cx2.strokeStyle = color; cx2.lineWidth = 2; cx2.setLineDash(dash || []);
-      cx2.beginPath();
-      arr.forEach((a, i) => { const x = w - (arr.length - 1 - i) * (w / (HIST - 1)), y = h - 4 - a * (h - 8); i ? cx2.lineTo(x, y) : cx2.moveTo(x, y); });
-      cx2.stroke(); cx2.setLineDash([]);
-    };
-    TRACES.forEach((t, k) => line(hist[k], t.color));
-    if (selected >= 0) line(selHist, '#5b3448', [4, 3]);
-  }
-
   // ------------------------------------------------------------------ UI
-  const status = {
-    forward: ['Crawling forward', '#23b893'],
-    backward: ['Reversing!', '#e2588f'],
-  };
-  function updateUI() {
-    let label = status[W.mode][0], col = status[W.mode][1];
-    if (W.mode === 'forward' && W.turn > 0) { label = 'Turning around'; col = '#9b7bff'; }
-    if (W.mode === 'forward' && lastOut.fwd < 0.08) { label = 'Resting'; col = '#c9a0b4'; }
-    if (W.mode === 'forward' && W.food && W.turn <= 0 && lastOut.fwd >= 0.08) label = 'Smelling food… heading there';
-    if (paused) { label = 'Paused'; col = '#c9a0b4'; }
-    $('mode').textContent = label; $('dot').style.background = col;
-    $('spd').textContent = Math.round(W.speed);
-    let n = 0; for (let i = 0; i < NN; i++) if (brain.activity(i) > 0.2) n++;
-    $('nact').textContent = n;
-    $('clock').textContent = W.t.toFixed(1);
-    if (selected >= 0) $('iBar').style.width = (brain.activity(selected) * 100) + '%';
-  }
+  function updateUI() {}
 
   function touch(which) {
     if (which === 'nose') {
       brain.stimulate(NOSE, 1.5, 1.5);
       showRipple(px[0], pz[0]);
-      log('You touched its nose → ASH, FLP, OLQ, ALM, AVM fire');
     } else {
       brain.stimulate(TAIL, 1.5, 1.5);
       showRipple(px[NS - 1], pz[NS - 1]);
-      log('You touched its tail → PLM fires');
     }
   }
 
   let partnerCache = null;
+  // clicking a neuron just highlights it and draws its connections
   function select(i) {
     selected = i;
-    const box = $('info');
-    if (i < 0) { box.hidden = true; partnerCache = null; $('selLegend').style.display = 'none'; return; }
-    const n = D.neurons[i];
-    partnerCache = brain.partners(i);
-    box.hidden = false;
-    $('iName').textContent = n.n;
-    const where = n.s[0] < 0.17 ? 'head' : n.s[0] > 0.85 ? 'tail' : 'body';
-    const kc = { sensory: '#ff4f9a', inter: '#9b7bff', motor: '#23b893' }[kind[i]];
-    const kname = { sensory: 'sensory', inter: 'interneuron', motor: 'motor' }[kind[i]];
-    $('iTags').innerHTML = `<span class="tag" style="background:${kc}">${kname}</span>` +
-      `<span class="tag" style="background:#c48aa6">${where}</span>` +
-      (n.nt.length ? `<span class="tag" style="background:#b98a5e">${n.nt.join(', ')}</span>` : '') +
-      (n.g ? '<span class="tag" style="background:#6f6cff">inhibitory</span>' : '');
-    $('iNote').textContent = noteFor(n.n);
-    const chips = (list, cls) => list.slice(0, 14).map(([j, w, sg]) => {
-      const nm = j < NN ? D.neurons[j].n : D.muscles[j - NN] + ' (muscle)';
-      return `<span class="chip ${cls || ''} ${sg < 0 ? 'inh' : ''}" data-j="${j}" title="${w} synapses">${nm} <small>${w}</small></span>`;
-    }).join('') + (list.length > 14 ? `<span class="chip" style="cursor:default">+${list.length - 14} more</span>` : '') || '<small>none</small>';
-    $('iOut').innerHTML = chips(partnerCache.out);
-    $('iIn').innerHTML = chips(partnerCache.inn);
-    $('iGap').innerHTML = chips(partnerCache.gaps, 'gap');
-    $('iAblate').textContent = brain.ablated[i] ? 'Switch back on' : 'Switch off';
-    $('iAblate').classList.toggle('on', !!brain.ablated[i]);
-    $('selLegend').style.display = ''; $('selLegendName').textContent = n.n;
-    selHist = [];
+    partnerCache = i >= 0 ? brain.partners(i) : null;
   }
-  $('info').addEventListener('click', e => {
-    const c = e.target.closest('.chip[data-j]');
-    if (c && +c.dataset.j < NN) select(+c.dataset.j);
-  });
-  $('infoClose').onclick = () => select(-1);
-  $('iZap').onclick = () => {
-    if (selected < 0) return;
-    brain.stimulate([D.neurons[selected].n], 2, 1.5);
-    log(`You zapped ${D.neurons[selected].n} ⚡`);
-  };
-  $('iAblate').onclick = () => {
-    if (selected < 0) return;
-    const n = D.neurons[selected].n;
-    brain.ablated[selected] = brain.ablated[selected] ? 0 : 1;
-    log(brain.ablated[selected] ? `You switched off ${n}` : `You switched ${n} back on`);
-    select(selected);
-  };
 
-  const dl = $('names');
-  dl.innerHTML = D.neurons.map(n => `<option value="${n.n}">`).join('');
-  $('search').addEventListener('change', e => {
-    const q = e.target.value.trim().toUpperCase();
-    let i = idx[q];
-    if (i === undefined) i = D.neurons.findIndex(n => n.n.startsWith(q));
-    if (i >= 0) { select(i); e.target.value = ''; }
-  });
-
-  let paused = false, simSpeed = 1, follow = true, foodMode = false;
+  let paused = false, foodMode = false;
+  const follow = true;
+  const simSpeed = 1;
+  $('hide').onclick = () => {
+    const hidden = $('left').classList.toggle('hidden');
+    $('hide').setAttribute('aria-label', hidden ? 'Show panel' : 'Hide panel');
+    $('hide').title = hidden ? 'Show panel (H)' : 'Hide panel (H)';
+  };
   $('bNose').onclick = () => touch('nose');
   $('bTail').onclick = () => touch('tail');
   $('bPause').onclick = () => { paused = !paused; $('bPause').textContent = paused ? 'Play' : 'Pause'; $('bPause').classList.toggle('on', paused); };
-  $('bFollow').onclick = () => { follow = !follow; $('bFollow').classList.toggle('on', follow); };
   $('bFood').onclick = () => {
     foodMode = !foodMode; $('bFood').classList.toggle('on', foodMode); canvas.classList.toggle('food', foodMode);
     if (foodMode) toast('Click anywhere on the plate to drop food');
   };
-  $('bReset').onclick = () => {
-    brain = WormBrain.createBrain(D);
-    resetBody(); hist = TRACES.map(() => []); selHist = [];
-    foodMesh.visible = false; $('log').innerHTML = '';
-    if (selected >= 0) select(selected);
-    log('New worm hatched');
-  };
-  $('speed').oninput = e => { simSpeed = +e.target.value; $('speedv').textContent = simSpeed + '×'; };
-  for (const [id, key] of [['lSkin', 'skin'], ['lMus', 'mus'], ['lNeu', 'neu'], ['lFib', 'fib'], ['lOrg', 'org'], ['lTrk', 'trk']])
-    $(id).onchange = e => { layers[key] = e.target.checked; };
+  // one slider peels the worm: skin -> muscles -> organs -> only nerves left
+  const ramp = (x, a, b) => clamp((x - a) / (b - a), 0, 1);
+  function setDepth(v) {
+    const skinA = 0.9 - 0.78 * ramp(v, 0, 0.35) - 0.12 * ramp(v, 0.75, 1);
+    const musA = 1 - ramp(v, 0.45, 0.7);
+    const orgA = 1 - ramp(v, 0.7, 0.9);
+    const nerveA = 0.15 + 0.85 * ramp(v, 0.1, 0.5);
+    skinMat.opacity = skinA; layers.skin = skinA > 0.01;
+    musMat.opacity = musA; layers.mus = musA > 0.01;
+    pharMat.opacity = 0.55 * orgA; gutMat.opacity = 0.42 * orgA; eggMat.opacity = 0.85 * orgA; layers.org = orgA > 0.01;
+    somaMat.opacity = nerveA; fibres.material.opacity = 0.85 * nerveA;
+  }
+  $('depth').oninput = e => setDepth(+e.target.value / 100);
+  setDepth(+$('depth').value / 100);
   window.addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT') return;
     if (e.code === 'Space') { e.preventDefault(); $('bPause').click(); }
     if (e.key === 'n' || e.key === 'N') touch('nose');
     if (e.key === 't' || e.key === 'T') touch('tail');
     if (e.key === 'Escape') select(-1);
+    if (e.key === 'h' || e.key === 'H') $('hide').click();
   });
 
   // picking: nearest neuron on screen, else the body, else the plate
@@ -759,19 +656,18 @@
       if (hit) {
         W.food = { x: hit.point.x, z: hit.point.z }; W.lastC = 0; W.dc = 0;
         foodMesh.position.set(hit.point.x, 3, hit.point.z); foodMesh.visible = true;
-        log('You dropped some bacteria (worm food)');
         foodMode = false; $('bFood').classList.remove('on'); canvas.classList.remove('food');
       }
       return;
     }
     const i = nearestSoma(cxp, cyp, 9);
-    if (i >= 0) { select(i); return; }
+    if (i >= 0) { select(i === selected ? -1 : i); return; }
     const hit = layers.skin && raycaster.intersectObject(skin)[0];
     if (hit) {
       let bk = 0, bd = Infinity;
       for (let k = 0; k < NS; k++) { const d = (px[k] - hit.point.x) ** 2 + (pz[k] - hit.point.z) ** 2; if (d < bd) { bd = d; bk = k; } }
       touch(bk < NS / 2 ? 'nose' : 'tail');
-    }
+    } else select(-1);
   });
   canvas.addEventListener('pointermove', e => {
     const tip = $('tip');
@@ -779,7 +675,7 @@
     const rect = canvas.getBoundingClientRect();
     const i = nearestSoma(e.clientX - rect.left, e.clientY - rect.top, 9);
     if (i >= 0) {
-      tip.textContent = `${D.neurons[i].n} · ${({ sensory: 'sensory', inter: 'interneuron', motor: 'motor' })[kind[i]]}`;
+      tip.textContent = D.neurons[i].n;
       tip.style.left = e.clientX + 'px'; tip.style.top = e.clientY + 'px'; tip.style.display = 'block';
       canvas.style.cursor = 'pointer';
     } else { tip.style.display = 'none'; canvas.style.cursor = ''; }
@@ -796,8 +692,6 @@
   // let the worm settle into its crawl before showing it
   for (let i = 0; i < 400; i++) simStep();
   W.t = 0; W.trail.length = 0; W.nextSpont = 12 + Math.random() * 10;
-  $('log').innerHTML = '';
-  log('Worm is awake and crawling');
   {
     const c = L / 2 | 0, mx = px[NS >> 1], mz = pz[NS >> 1];
     controls.target.set(mx, Y0, mz);
@@ -805,14 +699,14 @@
     void c;
   }
 
-  let lastT = performance.now(), acc = 0, chartAcc = 0;
+  let lastT = performance.now(), acc = 0;
   const prevTarget = new THREE.Vector3();
   function frame(now) {
     const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
     if (!paused) {
       acc += dt * simSpeed;
       let steps = 0;
-      while (acc >= DT && steps < 40) { simStep(); acc -= DT; steps++; chartAcc += DT; if (chartAcc >= 0.05) { chartAcc -= 0.05; recordChart(); } }
+      while (acc >= DT && steps < 40) { simStep(); acc -= DT; steps++; }
       if (steps >= 40) acc = 0;
     }
     draw();
@@ -829,7 +723,6 @@
     if (foodMesh.visible) foodMesh.rotation.y += dt * 0.3;
     controls.update();
     renderer.render(scene, camera);
-    drawChart();
     updateUI();
     requestAnimationFrame(frame);
   }
