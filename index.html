@@ -16,6 +16,8 @@
     --pink: #ff8fbc;
     --deep: #e2588f;
     --line: #f6cfe0;
+    --mint: #23b893;
+    --mint-line: #bfeadc;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink);
@@ -37,17 +39,17 @@
     background: rgba(255, 255, 255, 0.88); display: flex; align-items: center; justify-content: center; }
   #hide svg { width: 14px; height: 14px; transition: transform .35s ease; }
   #left.hidden #hide svg { transform: rotate(180deg); }
-  h1 { font: 600 26px/1.15 "Montserrat", sans-serif; letter-spacing: -0.4px; margin: 0 0 24px; color: var(--ink); }
+  h1 { font: 600 26px/1.15 "Montserrat", sans-serif; letter-spacing: -0.4px; margin: 0 0 24px; color: var(--mint); }
   h1 span { color: var(--deep); }
   .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  button { font: inherit; color: var(--ink); background: #fff; border: 1.5px solid var(--line); border-radius: 9px;
+  button { font: inherit; color: var(--ink); background: #fff; border: 1.5px solid var(--mint-line); border-radius: 9px;
     padding: 7px 6px; cursor: pointer; }
-  button:hover { border-color: var(--pink); }
+  button:hover { border-color: var(--mint); }
   button:active { transform: translateY(1px); }
   button.main { background: var(--pink); border-color: var(--pink); color: #fff; font-weight: 600; }
   button.main:hover { background: var(--deep); border-color: var(--deep); }
-  button.on { background: #ffd6e7; border-color: var(--pink); }
-  button:hover { background: #ffeaf3; }
+  button.on { background: #dcf6ee; border-color: var(--mint); }
+  button:hover { background: #effbf7; }
   .depth { margin-top: 16px; }
   .depth label { font-size: 14px; font-weight: 600; }
   .depth input { accent-color: var(--deep); cursor: pointer; }
@@ -92,7 +94,7 @@
 
 <div class="panel" id="left">
   <button id="hide" aria-label="Hide panel" title="Hide panel (H)">
-    <svg viewBox="0 0 16 16" fill="none" stroke="#e2588f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 5 8l5 5"/></svg>
+    <svg viewBox="0 0 16 16" fill="none" stroke="#23b893" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 5 8l5 5"/></svg>
   </button>
   <h1>Dr. <span>Wiggles</span></h1>
   <div class="btns">
