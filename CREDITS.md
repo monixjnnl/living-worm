@@ -1,21 +1,24 @@
-# Credits
+# credits
 
-## Data
+## data
 
-- **OpenWorm c302** (MIT License, Copyright (c) 2024 OpenWorm):
-  neuron morphologies (NeuroML2), cell types and neurotransmitters (owmeta cache),
-  and the connectome file. https://github.com/openworm/c302
-- **Connectome**: Cook, S.J. et al. (2019). Whole-animal connectomes of both
-  *Caenorhabditis elegans* sexes. *Nature* 571, 63–71.
-- **Touch circuit sign rules**: Wicks, S.R., Roehrig, C.J. & Rankin, C.H. (1996).
-  A dynamic network simulation of the nematode tap withdrawal circuit.
-  *Journal of Neuroscience* 16(12), 4017–4031.
-- **Nose touch neurons**: Kaplan, J.M. & Horvitz, H.R. (1993). A dual mechanosensory
-  and chemosensory neuron in *Caenorhabditis elegans*. *PNAS* 90(6), 2227–2231.
+the neuron shapes, cell types, neurotransmitters and connectome file come from
+openworm c302 (mit license, copyright (c) 2024 openworm). https://github.com/openworm/c302
 
-## Libraries and fonts
+the wiring itself is from cook, s.j. et al. (2019). whole-animal connectomes of both
+*caenorhabditis elegans* sexes. *nature* 571, 63-71.
 
-- **three.js** r147 and OrbitControls (MIT License, Copyright © 2010-2022 three.js authors).
-  https://threejs.org. The license header is kept in `lib/three.min.js`.
-- **Montserrat** by Julieta Ulanovsky and contributors (SIL Open Font License 1.1).
-  https://github.com/JulietaUla/Montserrat
+which touch synapses excite and which inhibit follows wicks, s.r., roehrig, c.j. &
+rankin, c.h. (1996). a dynamic network simulation of the nematode tap withdrawal
+circuit. *journal of neuroscience* 16(12), 4017-4031.
+
+the nose touch neurons are from kaplan, j.m. & horvitz, h.r. (1993). a dual
+mechanosensory and chemosensory neuron in *caenorhabditis elegans*. *pnas* 90(6), 2227-2231.
+
+## library and font
+
+three.js r147 and orbitcontrols (mit license, copyright © 2010-2022 three.js authors).
+https://threejs.org. the license header is kept in `lib/three.min.js`.
+
+montserrat by julieta ulanovsky and contributors (sil open font license 1.1).
+https://github.com/JulietaUla/Montserrat
