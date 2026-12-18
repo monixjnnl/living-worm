@@ -1,4 +1,0 @@
-# only the files the page needs go online
-[build]
-  command = "mkdir -p dist/lib && cp index.html worm.js brain.js worm-data.js favicon.svg dist/ && cp lib/* dist/lib/"
-  publish = "dist"

@@ -4,7 +4,7 @@ a living digital worm. she's a *c. elegans* with all 302 of the real worm's neur
 wired up the way they are in the real thing, plus 95 muscles. she crawls around a
 plate in your browser and you can see through her pastel skin to watch the nerves fire.
 
-https://living-worm.netlify.app
+https://drwiggles.pages.dev
 
 ## playing with her
 
