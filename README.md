@@ -1,20 +1,20 @@
 # dr. wiggles
 
-a living digital worm. he's a *c. elegans* with all 302 of the real worm's neurons,
-wired up the way they are in the real thing, plus 95 muscles. he crawls around a
-plate in your browser and you can see through his pastel skin to watch the nerves fire.
+a living digital worm. she's a *c. elegans* with all 302 of the real worm's neurons,
+wired up the way they are in the real thing, plus 95 muscles. she crawls around a
+plate in your browser and you can see through her pastel skin to watch the nerves fire.
 
 https://living-worm.netlify.app
 
-## playing with him
+## playing with her
 
-touch his nose and he backs up. touch his tail and he speeds off forward. if you drop
-food on the plate he follows the smell to it.
+touch her nose and she backs up. touch her tail and she speeds off forward. if you drop
+food on the plate she follows the smell to it.
 
-the look inside slider peels him layer by layer, skin first, then muscles, until only
+the look inside slider peels her layer by layer, skin first, then muscles, until only
 the nerves are left. click a neuron to see what it's wired to, and click it again to clear.
 
-keys: h hides the sidebar, n and t touch his nose and tail, space pauses.
+keys: h hides the sidebar, n and t touch her nose and tail, space pauses.
 
 ## running it
 
@@ -30,7 +30,7 @@ open `index.html` in a browser. there's nothing to install and it works offline.
 ## the brain
 
 each neuron is just one number for how active it is, so it's a lot simpler than a real
-nerve cell. whether he goes forward or backward comes down to a tug of war between the
+nerve cell. whether she goes forward or backward comes down to a tug of war between the
 forward neurons (avb, pvc) and the backward ones (ava, avd, ave). the real worm decides
 the same way.
 
