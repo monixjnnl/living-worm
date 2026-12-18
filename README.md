@@ -1,42 +1,45 @@
-# Dr. Wiggles
+# dr. wiggles
 
-A living *C. elegans* worm in your browser. It has 302 neurons wired the way the
-real worm is wired, 95 muscles, and a see-through pastel body you can look inside.
+a living digital worm. he's a *c. elegans* that lives in your browser, with 302 neurons
+wired the way the real worm is wired, 95 muscles, and a see-through pastel body you can
+look inside.
 
-## What you can do
+live: https://living-worm.netlify.app
 
-- **Touch nose**: the nose sensors fire, the backward neurons win and he reverses.
-- **Touch tail**: the tail sensors fire and he speeds forward.
-- **Drop food**: click the plate and he follows the smell to it.
-- **Look inside**: slide from skin to muscles to nerves.
-- **Click a neuron** to see every neuron it is connected to. Click it again to clear.
-- Press **H** to hide the sidebar, **N** / **T** to touch nose / tail, **Space** to pause.
+## what you can do
 
-## Running it
+- **touch nose**: the nose sensors fire, the backward neurons win and he reverses.
+- **touch tail**: the tail sensors fire and he speeds forward.
+- **drop food**: click the plate and he follows the smell to it.
+- **look inside**: slide from skin to muscles to nerves.
+- **click a neuron** to see every neuron it's connected to. click it again to clear.
+- press **h** to hide the sidebar, **n** / **t** to touch nose / tail, **space** to pause.
 
-Open `index.html` in a browser. Nothing to install and it works offline.
+## running it
 
-## How it works
+open `index.html` in a browser. nothing to install and it works offline.
 
-| File | What it does |
+## how it works
+
+| file | what it does |
 | --- | --- |
-| `worm-data.js` | Neuron positions, nerve fibre paths, cell types and all 6,732 connections |
-| `brain.js` | The nervous system: each neuron's activity updates from its inputs every 10 ms |
-| `worm.js` | The 3D body, crawling, anatomy layers and controls (three.js) |
-| `tools/build_data.py` | Rebuilds `worm-data.js` from the OpenWorm source files |
+| `worm-data.js` | neuron positions, nerve fibre paths, cell types and all 6,732 connections |
+| `brain.js` | the nervous system: each neuron's activity updates from its inputs every 10 ms |
+| `worm.js` | the 3d body, crawling, anatomy layers and controls (three.js) |
+| `tools/build_data.py` | rebuilds `worm-data.js` from the openworm source files |
 
-The brain is simplified. Each neuron is one number (how active it is) instead of a
-full electrical model. Direction comes from a competition between the forward
-command neurons (AVB, PVC) and the backward ones (AVA, AVD, AVE), the same way
+the brain is simplified. each neuron is one number (how active it is) instead of a
+full electrical model. direction comes from a competition between the forward
+command neurons (avb, pvc) and the backward ones (ava, avd, ave), the same way
 it works in the real worm.
 
-## Rebuilding the data
+## rebuilding the data
 
 ```
 python tools/build_data.py <folder of c302 .cell.nml files> owmeta_cache.json data/herm_full_edgelist.csv worm-data.js
 ```
 
-The source files are in the [OpenWorm c302](https://github.com/openworm/c302) repository
+the source files are in the [openworm c302](https://github.com/openworm/c302) repository
 (`c302/NeuroML2/*.cell.nml` and `c302/data/`).
 
-See [CREDITS.md](CREDITS.md) for where everything comes from.
+see [CREDITS.md](CREDITS.md) for where everything comes from.
