@@ -597,9 +597,7 @@
   }
 
   let paused = false, foodMode = false;
-  // the camera follows her until you move it yourself; press F to follow her again
-  let follow = true;
-  controls.addEventListener('start', () => { follow = false; });
+  const follow = true;
   const simSpeed = 1;
   $('hide').onclick = () => {
     const hidden = $('left').classList.toggle('hidden');
@@ -635,7 +633,6 @@
     if (e.key === 't' || e.key === 'T') touch('tail');
     if (e.key === 'Escape') select(-1);
     if (e.key === 'h' || e.key === 'H') $('hide').click();
-    if (e.key === 'f' || e.key === 'F') { follow = true; toast('Following her again'); }
   });
 
   // picking: nearest neuron on screen, else the body, else the plate
