@@ -391,11 +391,51 @@
     const dors = m[1] === 'D', left = m[2] === 'L', i = +m[3];
     return { dors, left, s: 0.115 + (i - 1) / 23.5 * 0.83 };
   });
-  const musGeo = new THREE.BoxGeometry(1, 1, 1);
-  const musMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.55, transparent: true });
-  const muscles = new THREE.InstancedMesh(musGeo, musMat, musNames.length);
-  muscles.frustumCulled = false;
-  scene.add(muscles);
+  // four smooth muscle bands (dorsal/ventral x left/right), like the real body wall quadrants
+  const musMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.45, transparent: true, vertexColors: true });
+  const muscles = new THREE.Group(); scene.add(muscles);
+  const MR = 90, MSEG = 12, MS0 = 0.1, MS1 = 0.965;
+  const quads = [[true, true], [true, false], [false, true], [false, false]].map(([dors, left]) => {
+    const mesh = makeTube(MR, MSEG, musMat);
+    mesh.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(MR * MSEG * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    muscles.add(mesh);
+    const cells = musInfo.map((m, i) => ({ ...m, i })).filter(m => m.dors === dors && m.left === left).sort((a, b) => a.s - b.s);
+    return { mesh, dors, left, cells };
+  });
+  const musAct = new Float32Array(musNames.length);
+  function updateStrip(q) {
+    const pos = q.mesh.geometry.attributes.position.array, col = q.mesh.geometry.attributes.color.array;
+    const ang = Math.PI / 4;
+    const ux = (q.left ? 1 : -1) * Math.sin(ang), uz = (q.dors ? 1 : -1) * Math.cos(ang);   // radial direction (lx, lz)
+    const vx = -uz, vz = ux;                                                                  // around the body
+    for (let k = 0; k < MR; k++) {
+      const s = MS0 + (MS1 - MS0) * k / (MR - 1);
+      const u = clamp(s, 0, 1) * (NS - 1), kk = Math.min(NS - 2, Math.floor(u)), f = u - kk;
+      const cx = px[kk] + (px[kk + 1] - px[kk]) * f, cz = pz[kk] + (pz[kk + 1] - pz[kk]) * f;
+      let ax = nx[kk] + (nx[kk + 1] - nx[kk]) * f, az = nz[kk] + (nz[kk + 1] - nz[kk]) * f;
+      const m = Math.hypot(ax, az) || 1; ax /= m; az /= m;
+      // activation: blend the two nearest muscle cells of this band
+      let act = 0;
+      const cs = q.cells;
+      let j = 0; while (j < cs.length - 1 && cs[j + 1].s < s) j++;
+      if (s <= cs[0].s) act = musAct[cs[0].i];
+      else if (j >= cs.length - 1) act = musAct[cs[cs.length - 1].i];
+      else { const t = (s - cs[j].s) / (cs[j + 1].s - cs[j].s); act = musAct[cs[j].i] * (1 - t) + musAct[cs[j + 1].i] * t; }
+      const end = Math.min(1, (s - MS0) / 0.035, (MS1 - s) / 0.05);
+      const r = radius(s), d = r * 0.8, th = r * (0.13 + 0.05 * act) * Math.sqrt(Math.max(0.05, end)), wd = r * 0.36 * Math.sqrt(Math.max(0.05, end));
+      COL.copy(MUS_REST).lerp(MUS_ON, act);
+      for (let jj = 0; jj < MSEG; jj++) {
+        const a = jj / MSEG * 2 * Math.PI, ca = Math.cos(a), sa = Math.sin(a);
+        const lx = ux * (d + ca * th) + vx * sa * wd, lz = uz * (d + ca * th) + vz * sa * wd;
+        const o = (k * MSEG + jj) * 3;
+        pos[o] = cx + lz * ax; pos[o + 1] = Y0 + lx; pos[o + 2] = cz + lz * az;
+        col[o] = COL.r; col[o + 1] = COL.g; col[o + 2] = COL.b;
+      }
+    }
+    q.mesh.geometry.attributes.position.needsUpdate = true;
+    q.mesh.geometry.attributes.color.needsUpdate = true;
+    q.mesh.geometry.computeVertexNormals();
+  }
   const MUS_REST = new THREE.Color('#ffc2d6'), MUS_ON = new THREE.Color('#e8336f');
 
   // neuron cell bodies
@@ -477,26 +517,11 @@
     muscles.visible = layers.mus;
     if (layers.mus) {
       musInfo.forEach((m, i) => {
-        const r = radius(m.s) * 0.84;
-        const a = Math.PI / 4;
-        const lz = (m.dors ? 1 : -1) * Math.cos(a) * r, lx = (m.left ? 1 : -1) * Math.sin(a) * r;
-        bodyPoint(m.s, lx, lz, tmp);
-        const k = Math.min(NS - 1, Math.round(m.s * (NS - 1)));
         const bend = bendAt(m.s) * (m.dors ? 1 : -1);
         const nmj = clamp(brain.muscle[i] / 1.2, 0, 1);
-        const act = clamp(0.6 * Math.max(0, bend) + 0.4 * nmj, 0, 1);
-        V1.set(tx[k], 0, tz[k]);                 // along the body
-        V2.set(0, 1, 0);                         // left/right
-        V3.set(nx[k], 0, nz[k]);                 // dorsal/ventral
-        M4.makeBasis(V1, V2, V3);
-        M4.scale(S.set(L * 0.83 / 24 * 0.92, 7 - 1.5 * act, 9 + 3 * act));
-        M4.setPosition(tmp.x, tmp.y, tmp.z);
-        muscles.setMatrixAt(i, M4);
-        COL.copy(MUS_REST).lerp(MUS_ON, act);
-        muscles.setColorAt(i, COL);
+        musAct[i] = clamp(0.6 * Math.max(0, bend) + 0.4 * nmj, 0, 1);
       });
-      muscles.instanceMatrix.needsUpdate = true;
-      muscles.instanceColor.needsUpdate = true;
+      for (const q of quads) updateStrip(q);
     }
 
     // neurons
