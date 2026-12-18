@@ -71,14 +71,19 @@
   #toast { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 8px 16px;
     border-radius: 10px; font-size: 14px; opacity: 0; transition: opacity .3s; pointer-events: none; }
   @media (max-width: 640px) {
-    #left { top: auto; bottom: 12px; left: 12px; width: 172px; padding: 14px 12px; transform: none; }
-    #left.hidden { transform: translateX(calc(-100% - 12px)); }
-    h1 { font-size: 20px; margin-bottom: 12px; }
-    #left .btns { grid-template-columns: 1fr 1fr; gap: 6px; }
-    #left button:not(#hide) { padding: 8px 4px; font-size: 12.5px; }
-    #left .depth { margin-top: 12px; }
+    #left { top: 10px; left: 10px; right: 10px; width: auto; padding: 12px; transform: none; }
+    #left.hidden { transform: translateY(calc(-100% - 10px)); }
+    h1 { font-size: 19px; margin-bottom: 10px; }
+    #left .btns { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    #left button:not(#hide) { padding: 8px 2px; font-size: 12px; }
+    #left .depth { margin-top: 10px; }
     .depth label { font-size: 12.5px; }
+    .depth input { margin: 4px 0 0; }
     .depth .ends { font-size: 11px; }
+    #hide { top: auto; bottom: -27px; right: auto; left: 50%; width: 54px; height: 26px;
+      transform: translateX(-50%); border: 1px solid var(--line); border-top: none; border-radius: 0 0 12px 12px; }
+    #hide svg { transform: rotate(90deg); }
+    #left.hidden #hide svg { transform: rotate(-90deg); }
   }
 </style>
 </head>
