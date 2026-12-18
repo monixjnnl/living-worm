@@ -730,6 +730,9 @@
     } else ripple.material.opacity = 0;
     if (foodMesh.visible) foodMesh.rotation.y += dt * 0.3;
     controls.update();
+    // like the openworm browser: whatever comes too close to the camera is cut away, so zooming in opens her up
+    const near = Math.max(1, camera.position.distanceTo(controls.target) * 0.55);
+    if (Math.abs(near - camera.near) > 0.5) { camera.near = near; camera.updateProjectionMatrix(); }
     renderer.render(scene, camera);
     updateUI();
     requestAnimationFrame(frame);
