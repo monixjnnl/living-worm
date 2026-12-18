@@ -3,7 +3,7 @@
 <head>
 <!-- Neuron shapes, positions and wiring: OpenWorm c302 open data (connectome: Cook et al. 2019). -->
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Dr. Wiggles</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <style>
@@ -20,7 +20,7 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink);
     font: 14px/1.45 "Montserrat", "Segoe UI", sans-serif; }
-  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
   #view.food { cursor: crosshair; }
   .panel { position: fixed; background: rgba(255, 255, 255, 0.88); border: 1px solid var(--line); border-radius: 18px;
     box-shadow: 0 8px 30px rgba(226, 88, 143, 0.12); }
@@ -70,6 +70,16 @@
     transform: translate(-50%, -150%); white-space: nowrap; display: none; }
   #toast { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 8px 16px;
     border-radius: 10px; font-size: 14px; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  @media (max-width: 640px) {
+    #left { top: auto; bottom: 12px; left: 12px; width: 172px; padding: 14px 12px; transform: none; }
+    #left.hidden { transform: translateX(calc(-100% - 12px)); }
+    h1 { font-size: 20px; margin-bottom: 12px; }
+    #left .btns { grid-template-columns: 1fr 1fr; gap: 6px; }
+    #left button:not(#hide) { padding: 8px 4px; font-size: 12.5px; }
+    #left .depth { margin-top: 12px; }
+    .depth label { font-size: 12.5px; }
+    .depth .ends { font-size: 11px; }
+  }
 </style>
 </head>
 <body>
