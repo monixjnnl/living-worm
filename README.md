@@ -25,7 +25,9 @@ open `index.html` in a browser. there's nothing to install and it works offline.
 - `worm-data.js` has the neuron positions, nerve paths, cell types and all 6,732 connections
 - `brain.js` runs the nervous system, updating every neuron from its inputs every 10 ms
 - `worm.js` is the 3d body, the crawling, the anatomy layers and the controls (three.js)
+- `lib/virtual-worm.bin` is openworm's virtual worm anatomy (muscle cells and organs)
 - `tools/build_data.py` rebuilds `worm-data.js` from the openworm files
+- `tools/bake_anatomy.js` rebuilds `lib/virtual-worm.bin` from the openworm worm browser model
 
 ## the brain
 

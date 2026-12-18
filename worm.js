@@ -364,24 +364,69 @@
   skin.renderOrder = 10;
   scene.add(skin);
 
-  // organs: pharynx (with its two bulbs), intestine, eggs
+  // muscles and organs: the OpenWorm Virtual Worm anatomy (wormbrowser, MIT), baked into body coordinates
+  // (s along the body, left, dorsal) and bent along the body on the GPU every frame
   const organs = new THREE.Group(); scene.add(organs);
-  const pharMat = new THREE.MeshStandardMaterial({ color: '#ff9fb0', roughness: 0.5, transparent: true, opacity: 0.55 });
-  const gutMat = new THREE.MeshStandardMaterial({ color: '#ffc6a8', roughness: 0.6, transparent: true, opacity: 0.42 });
-  const pharynx = makeTube(40, 14, pharMat); organs.add(pharynx);
-  const gut = makeTube(60, 14, gutMat); organs.add(gut);
-  const pharR = s => 4.5 + 7 * Math.exp(-(((s - 0.068) / 0.016) ** 2)) + 8.5 * Math.exp(-(((s - 0.122) / 0.013) ** 2));
-  const gutR = s => 11.5 * Math.min(1, (s - 0.14) / 0.04, (0.93 - s) / 0.08) + 1.5;
-  const eggs = [];
-  const eggMat = new THREE.MeshStandardMaterial({ color: '#fff0c9', roughness: 0.4, transparent: true, opacity: 0.85 });
-  {
-    const g = new THREE.SphereGeometry(1, 14, 10);
-    const m = eggMat;
-    for (let i = 0; i < 7; i++) {
-      const e = new THREE.Mesh(g, m); e.scale.set(13, 8.5, 8.5);
-      e.userData = { s: 0.43 + i * 0.022, lz: (i % 2 ? 7 : -5), lx: (i % 3 - 1) * 5 };
-      organs.add(e); eggs.push(e);
+  const muscles = new THREE.Group(); scene.add(muscles);
+  const vwU = { uC: { value: Array.from({ length: NS }, () => new THREE.Vector4()) }, uT: { value: Array.from({ length: NS }, () => new THREE.Vector2()) }, uY0: { value: Y0 } };
+  function bendMat(opts) {
+    const m = new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.5, transparent: true }, opts));
+    m.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, vwU);
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', `#include <common>
+          uniform vec4 uC[${NS}]; uniform vec2 uT[${NS}]; uniform float uY0;`)
+        .replace('#include <beginnormal_vertex>', `
+          float bu = clamp(position.x, 0.0, 1.0) * ${NS - 1}.0; int bk = min(int(floor(bu)), ${NS - 2}); float bf = bu - float(bk);
+          vec4 bA = mix(uC[bk], uC[bk + 1], bf); vec2 ba = normalize(bA.zw); vec2 bt = normalize(mix(uT[bk], uT[bk + 1], bf));
+          vec3 objectNormal = normal.x * vec3(bt.x, 0.0, bt.y) + normal.y * vec3(0.0, 1.0, 0.0) + normal.z * vec3(ba.x, 0.0, ba.y);`)
+        .replace('#include <begin_vertex>', `vec3 transformed = vec3(bA.x + position.z * ba.x, uY0 + position.y, bA.y + position.z * ba.y);`);
+    };
+    return m;
+  }
+  const musMat = bendMat({ vertexColors: true, roughness: 0.42 });
+  const ORG = { phar: ['#ee4f88', 0.95], gut: ['#ff98bb', 0.85], rep: ['#ffb6cf', 0.8], exc: ['#ff7fab', 0.9] };
+  const orgMats = Object.fromEntries(Object.entries(ORG).map(([k, [c, o]]) => [k, bendMat({ color: c, opacity: o })]));
+  fetch('lib/virtual-worm.bin').then(r => r.arrayBuffer()).then(buf => {
+    const hl = new DataView(buf).getUint32(0, true);
+    const H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl)));
+    const base = 4 + hl + (4 - hl % 4) % 4;
+    // fit the anatomy inside this worm's own body outline
+    const RB = H.rprof.length, kU = L / H.length;
+    const rp = H.rprof.map((v, i, a) => Math.max(...a.slice(Math.max(0, i - 2), i + 3)));
+    const fit = s => { const u = clamp(s, 0, 1) * (RB - 1), i = Math.min(RB - 2, Math.floor(u)), f = u - i, r = rp[i] * (1 - f) + rp[i + 1] * f;
+      return clamp(radius(s) * SKIN * 0.93 / Math.max(r, 1e-3), kU * 0.85, kU * 1.5); };
+    // the baked frame (along, left, dorsal) vs this scene's (tangent, up, normal): flip winding if mirrored
+    const t0 = [tx[NS >> 1], tz[NS >> 1]], n0 = [nx[NS >> 1], nz[NS >> 1]];
+    const mirrored = Math.sign(t0[0] * n0[1] - t0[1] * n0[0]) !== -1;   // baked frame is left-handed
+    for (const [name, e] of Object.entries(H.layers)) {
+      const q = new Int16Array(buf, base + e.pos, e.nv * 4);
+      const nOff = base + e.pos + e.nv * 8, n8 = new Int8Array(buf, nOff, e.nv * 4);
+      const iOff = nOff + e.nv * 4, idx = e.big ? new Uint32Array(buf, iOff, e.ni) : new Uint16Array(buf, iOff, e.ni);
+      const pos = new Float32Array(e.nv * 3), nrm = new Float32Array(e.nv * 3);
+      const col = name === 'mus' ? new Float32Array(e.nv * 3) : null;
+      const shade = [new THREE.Color('#f2679a'), new THREE.Color('#ff8fb7')];
+      for (let v = 0; v < e.nv; v++) {
+        const s = (q[v * 4] + 32768) / 65535, k = fit(s);
+        pos[v * 3] = s; pos[v * 3 + 1] = q[v * 4 + 1] / 32767 * k; pos[v * 3 + 2] = q[v * 4 + 2] / 32767 * k;
+        nrm[v * 3] = n8[v * 4] / 127; nrm[v * 3 + 1] = n8[v * 4 + 1] / 127; nrm[v * 3 + 2] = n8[v * 4 + 2] / 127;
+        if (col) { const c = shade[q[v * 4 + 3] % 2]; col[v * 3] = c.r; col[v * 3 + 1] = c.g; col[v * 3 + 2] = c.b; }
+      }
+      const I = e.big ? new Uint32Array(idx) : new Uint16Array(idx);
+      if (mirrored) for (let i = 0; i < I.length; i += 3) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+      if (col) g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      g.setIndex(new THREE.BufferAttribute(I, 1));
+      const mesh = new THREE.Mesh(g, name === 'mus' ? musMat : orgMats[name]);
+      mesh.frustumCulled = false;
+      (name === 'mus' ? muscles : organs).add(mesh);
     }
+  }).catch(err => console.warn('anatomy model not loaded', err));
+  function updateBend() {
+    const C = vwU.uC.value, T = vwU.uT.value;
+    for (let k = 0; k < NS; k++) { C[k].set(px[k], pz[k], nx[k], nz[k]); T[k].set(tx[k], tz[k]); }
   }
 
   // muscles: 4 quadrants x ~24 cells
@@ -391,52 +436,6 @@
     const dors = m[1] === 'D', left = m[2] === 'L', i = +m[3];
     return { dors, left, s: 0.115 + (i - 1) / 23.5 * 0.83 };
   });
-  // four smooth muscle bands (dorsal/ventral x left/right), like the real body wall quadrants
-  const musMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.45, transparent: true, vertexColors: true });
-  const muscles = new THREE.Group(); scene.add(muscles);
-  const MR = 90, MSEG = 12, MS0 = 0.1, MS1 = 0.965;
-  const quads = [[true, true], [true, false], [false, true], [false, false]].map(([dors, left]) => {
-    const mesh = makeTube(MR, MSEG, musMat);
-    mesh.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(MR * MSEG * 3), 3).setUsage(THREE.DynamicDrawUsage));
-    muscles.add(mesh);
-    const cells = musInfo.map((m, i) => ({ ...m, i })).filter(m => m.dors === dors && m.left === left).sort((a, b) => a.s - b.s);
-    return { mesh, dors, left, cells };
-  });
-  const musAct = new Float32Array(musNames.length);
-  function updateStrip(q) {
-    const pos = q.mesh.geometry.attributes.position.array, col = q.mesh.geometry.attributes.color.array;
-    const ang = Math.PI / 4;
-    const ux = (q.left ? 1 : -1) * Math.sin(ang), uz = (q.dors ? 1 : -1) * Math.cos(ang);   // radial direction (lx, lz)
-    const vx = -uz, vz = ux;                                                                  // around the body
-    for (let k = 0; k < MR; k++) {
-      const s = MS0 + (MS1 - MS0) * k / (MR - 1);
-      const u = clamp(s, 0, 1) * (NS - 1), kk = Math.min(NS - 2, Math.floor(u)), f = u - kk;
-      const cx = px[kk] + (px[kk + 1] - px[kk]) * f, cz = pz[kk] + (pz[kk + 1] - pz[kk]) * f;
-      let ax = nx[kk] + (nx[kk + 1] - nx[kk]) * f, az = nz[kk] + (nz[kk + 1] - nz[kk]) * f;
-      const m = Math.hypot(ax, az) || 1; ax /= m; az /= m;
-      // activation: blend the two nearest muscle cells of this band
-      let act = 0;
-      const cs = q.cells;
-      let j = 0; while (j < cs.length - 1 && cs[j + 1].s < s) j++;
-      if (s <= cs[0].s) act = musAct[cs[0].i];
-      else if (j >= cs.length - 1) act = musAct[cs[cs.length - 1].i];
-      else { const t = (s - cs[j].s) / (cs[j + 1].s - cs[j].s); act = musAct[cs[j].i] * (1 - t) + musAct[cs[j + 1].i] * t; }
-      const end = Math.min(1, (s - MS0) / 0.035, (MS1 - s) / 0.05);
-      const r = radius(s), d = r * 0.8, th = r * (0.13 + 0.05 * act) * Math.sqrt(Math.max(0.05, end)), wd = r * 0.36 * Math.sqrt(Math.max(0.05, end));
-      COL.copy(MUS_REST).lerp(MUS_ON, act);
-      for (let jj = 0; jj < MSEG; jj++) {
-        const a = jj / MSEG * 2 * Math.PI, ca = Math.cos(a), sa = Math.sin(a);
-        const lx = ux * (d + ca * th) + vx * sa * wd, lz = uz * (d + ca * th) + vz * sa * wd;
-        const o = (k * MSEG + jj) * 3;
-        pos[o] = cx + lz * ax; pos[o + 1] = Y0 + lx; pos[o + 2] = cz + lz * az;
-        col[o] = COL.r; col[o + 1] = COL.g; col[o + 2] = COL.b;
-      }
-    }
-    q.mesh.geometry.attributes.position.needsUpdate = true;
-    q.mesh.geometry.attributes.color.needsUpdate = true;
-    q.mesh.geometry.computeVertexNormals();
-  }
-  const MUS_REST = new THREE.Color('#ffc2d6'), MUS_ON = new THREE.Color('#e8336f');
 
   // neuron cell bodies
   const somaGeo = new THREE.SphereGeometry(1, 12, 10);
@@ -494,7 +493,7 @@
 
   // ------------------------------------------------------------------ drawing per frame
   const M4 = new THREE.Matrix4(), V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), V3 = new THREE.Vector3();
-  const Q = new THREE.Vector3(), S = new THREE.Vector3(), COL = new THREE.Color();
+  const Q = new THREE.Vector3(), S = new THREE.Vector3(), COL = new THREE.Color(), MUS_REST = new THREE.Color('#ffc2d6');
   const somaWorld = new Float32Array(NN * 3);
   let selected = -1;
   const layers = { skin: true, mus: true, neu: true, fib: true, org: true, trk: true };
@@ -504,25 +503,8 @@
     skin.visible = layers.skin;
     if (layers.skin) updateTube(skin, NS, RS, 0, 1, s => radius(s) * SKIN, 0);
     organs.visible = layers.org;
-    if (layers.org) {
-      updateTube(pharynx, 40, 14, 0.004, 0.135, pharR, 0);
-      updateTube(gut, 60, 14, 0.14, 0.93, gutR, -1.5);
-      for (const e of eggs) {
-        const u = e.userData; bodyPoint(u.s, u.lx, u.lz, tmp); e.position.set(tmp.x, tmp.y, tmp.z);
-        const k = Math.round(u.s * (NS - 1)); e.rotation.set(0, -Math.atan2(tz[k], tx[k]), 0);
-      }
-    }
-
-    // muscles
     muscles.visible = layers.mus;
-    if (layers.mus) {
-      musInfo.forEach((m, i) => {
-        const bend = bendAt(m.s) * (m.dors ? 1 : -1);
-        const nmj = clamp(brain.muscle[i] / 1.2, 0, 1);
-        musAct[i] = clamp(0.6 * Math.max(0, bend) + 0.4 * nmj, 0, 1);
-      });
-      for (const q of quads) updateStrip(q);
-    }
+    updateBend();
 
     // neurons
     for (let i = 0; i < NN; i++) {
@@ -637,8 +619,9 @@
     const orgA = 1 - ramp(v, 0.7, 0.9);
     const nerveA = 0.15 + 0.85 * ramp(v, 0.1, 0.5);
     skinMat.opacity = skinA; layers.skin = skinA > 0.01;
-    musMat.opacity = musA; layers.mus = musA > 0.01;
-    pharMat.opacity = 0.55 * orgA; gutMat.opacity = 0.42 * orgA; eggMat.opacity = 0.85 * orgA; layers.org = orgA > 0.01;
+    musMat.opacity = musA; musMat.depthWrite = musA > 0.9; layers.mus = musA > 0.01;
+    for (const [k, m] of Object.entries(orgMats)) { m.opacity = ORG[k][1] * orgA; m.depthWrite = orgA > 0.9; }
+    layers.org = orgA > 0.01;
     somaMat.opacity = nerveA; fibres.material.opacity = 0.85 * nerveA;
   }
   $('depth').oninput = e => setDepth(+e.target.value / 100);
